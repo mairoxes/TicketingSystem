@@ -1,0 +1,6 @@
+@TicketSystem.BFF_HostAddress = http://localhost:5146
+
+GET {{TicketSystem.BFF_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

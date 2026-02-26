@@ -1,0 +1,58 @@
+@inject ICommentService CommentService
+@inject ISnackbar Snackbar
+
+<MudStack Row="true" AlignItems="AlignItems.End" Spacing="2">
+    <MudTextField @bind-Value="_content"
+                  Variant="Variant.Outlined"
+                  Lines="2"
+                  Placeholder="Write a comment..."
+                  Style="flex: 1;" />
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Medium"
+               OnClick="HandleSubmit"
+               Disabled="_submitting || string.IsNullOrWhiteSpace(_content)"
+               StartIcon="@Icons.Material.Filled.Send"
+               Style="text-transform: none; height: 40px;">
+        @if (_submitting)
+        {
+            <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Surface" />
+        }
+        else
+        {
+            <span>Send</span>
+        }
+    </MudButton>
+</MudStack>
+
+@code {
+    [Parameter]
+    public string TicketId { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnCommentAdded { get; set; }
+
+    private string _content = "";
+    private bool _submitting;
+
+    private async Task HandleSubmit()
+    {
+        if (string.IsNullOrWhiteSpace(_content)) return;
+
+        _submitting = true;
+        var result = await CommentService.CreateAsync(TicketId, new CreateCommentDto
+        {
+            Content = _content
+        });
+
+        if (result is { Success: true })
+        {
+            _content = "";
+            Snackbar.Add("Comment added.", Severity.Success);
+            await OnCommentAdded.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add("Failed to add comment.", Severity.Error);
+        }
+        _submitting = false;
+    }
+}

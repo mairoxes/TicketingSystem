@@ -1,0 +1,38 @@
+<MudNavMenu Color="Color.Primary" Bordered="true" Rounded="true" Class="pa-2">
+    <MudNavLink Href="/" Icon="@Icons.Material.Filled.Dashboard" Match="NavLinkMatch.All"
+                Style="border-radius: 8px; margin-bottom: 2px;">
+        Dashboard
+    </MudNavLink>
+
+    <AuthorizeView>
+        <Authorized>
+            <div class="nav-section-label">MANAGEMENT</div>
+            <MudNavLink Href="/tickets" Icon="@Icons.Material.Filled.ListAlt"
+                        Style="border-radius: 8px; margin-bottom: 2px;">
+                Tickets
+            </MudNavLink>
+            <MudNavLink Href="/tickets/create" Icon="@Icons.Material.Filled.AddCircleOutline"
+                        Style="border-radius: 8px; margin-bottom: 2px;">
+                New Ticket
+            </MudNavLink>
+            <MudNavLink Href="/categories" Icon="@Icons.Material.Filled.FolderOpen"
+                        Style="border-radius: 8px; margin-bottom: 2px;">
+                Categories
+            </MudNavLink>
+        </Authorized>
+    </AuthorizeView>
+
+    <AuthorizeView>
+        <NotAuthorized>
+            <div class="nav-section-label">ACCOUNT</div>
+            <MudNavLink Href="/login" Icon="@Icons.Material.Filled.Login"
+                        Style="border-radius: 8px; margin-bottom: 2px;">
+                Sign In
+            </MudNavLink>
+            <MudNavLink Href="/register" Icon="@Icons.Material.Filled.PersonAdd"
+                        Style="border-radius: 8px; margin-bottom: 2px;">
+                Create Account
+            </MudNavLink>
+        </NotAuthorized>
+    </AuthorizeView>
+</MudNavMenu>

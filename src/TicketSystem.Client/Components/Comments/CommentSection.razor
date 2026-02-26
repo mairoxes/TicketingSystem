@@ -1,0 +1,72 @@
+@inject ICommentService CommentService
+
+<MudPaper Elevation="0" Style="border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden;">
+    <div style="padding: 20px 24px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.Forum" Color="Color.Primary" Size="Size.Small" />
+            <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                Comments
+            </MudText>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Filled" Color="Color.Default"
+                     Style="font-size: 0.75rem;">
+                @_comments.Count
+            </MudChip>
+        </MudStack>
+    </div>
+
+    <div style="padding: 20px 24px;">
+        @if (_comments.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Style="color: #94a3b8; text-align: center; padding: 24px 0;">
+                No comments yet. Be the first to comment!
+            </MudText>
+        }
+        else
+        {
+            <MudStack Spacing="3">
+                @foreach (var comment in _comments)
+                {
+                    <CommentItem Comment="comment"
+                                 TicketId="TicketId"
+                                 CurrentUserId="@_currentUserId"
+                                 OnCommentChanged="RefreshComments" />
+                }
+            </MudStack>
+        }
+
+        <MudDivider Class="my-4" />
+
+        <CommentForm TicketId="@TicketId" OnCommentAdded="RefreshComments" />
+    </div>
+</MudPaper>
+
+@code {
+    [Parameter]
+    public string TicketId { get; set; } = null!;
+
+    [Parameter]
+    public List<CommentResponseDto> Comments { get; set; } = [];
+
+    [CascadingParameter]
+    private Task<AuthenticationState> AuthState { get; set; } = null!;
+
+    private List<CommentResponseDto> _comments = [];
+    private string _currentUserId = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _comments = Comments;
+        var state = await AuthState;
+        _currentUserId = state.User.FindFirst("nameid")?.Value
+                         ?? state.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                         ?? "";
+    }
+
+    private async Task RefreshComments()
+    {
+        var result = await CommentService.GetByTicketIdAsync(TicketId);
+        if (result is { Success: true, Data: not null })
+            _comments = result.Data;
+        StateHasChanged();
+    }
+}

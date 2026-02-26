@@ -1,0 +1,156 @@
+@page "/categories"
+@attribute [Authorize]
+@inject ICategoryService CategoryService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<PageTitle>Categories</PageTitle>
+
+<div class="page-header">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+        <div>
+            <MudText Typo="Typo.h4">Categories</MudText>
+            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                Organize your tickets by category
+            </MudText>
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OpenCreateDialog"
+                   Style="text-transform: none; font-weight: 600;">
+            New Category
+        </MudButton>
+    </MudStack>
+</div>
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_categories.Count == 0)
+{
+    <MudPaper Class="pa-8" Elevation="0" Style="text-align: center; border: 1px solid #e2e8f0; border-radius: 16px;">
+        <MudIcon Icon="@Icons.Material.Filled.FolderOff" Style="font-size: 3rem; color: #cbd5e1;" />
+        <MudText Typo="Typo.h6" Class="mt-3" Style="color: #64748b;">No categories yet</MudText>
+        <MudText Typo="Typo.body2" Style="color: #94a3b8;">
+            Create your first category to start organizing tickets.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4"
+                   OnClick="OpenCreateDialog" StartIcon="@Icons.Material.Filled.Add"
+                   Style="text-transform: none;">
+            Create Category
+        </MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudGrid Spacing="4">
+        @foreach (var category in _categories)
+        {
+            <MudItem xs="12" sm="6" md="4">
+                <MudPaper Elevation="0" Class="pa-5"
+                          Style="border: 1px solid #e2e8f0; border-radius: 12px; height: 100%;">
+                    <MudStack Justify="Justify.SpaceBetween" Style="height: 100%;">
+                        <div>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween"
+                                      Class="mb-3">
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                    <MudAvatar Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
+                                               Style="width: 36px; height: 36px;">
+                                        <MudIcon Icon="@Icons.Material.Filled.Folder" Size="Size.Small" />
+                                    </MudAvatar>
+                                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                                        @category.Name
+                                    </MudText>
+                                </MudStack>
+                                <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small"
+                                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                                 OnClick="@(() => OpenEditDialog(category))">
+                                        Edit
+                                    </MudMenuItem>
+                                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
+                                                 OnClick="@(() => ConfirmDelete(category))">
+                                        Delete
+                                    </MudMenuItem>
+                                </MudMenu>
+                            </MudStack>
+                            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                                @(string.IsNullOrEmpty(category.Description) ? "No description" : category.Description)
+                            </MudText>
+                        </div>
+                        <MudText Typo="Typo.caption" Style="color: #94a3b8; margin-top: 16px;">
+                            Created @category.CreatedDate.ToString("MMM dd, yyyy")
+                        </MudText>
+                    </MudStack>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<CategoryResponseDto> _categories = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCategories();
+    }
+
+    private async Task LoadCategories()
+    {
+        _loading = true;
+        var result = await CategoryService.GetAllAsync();
+        if (result is { Success: true, Data: not null })
+            _categories = result.Data;
+        _loading = false;
+    }
+
+    private async Task OpenCreateDialog()
+    {
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CategoryDialog>("New Category", options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+            await LoadCategories();
+    }
+
+    private async Task OpenEditDialog(CategoryResponseDto category)
+    {
+        var parameters = new DialogParameters<CategoryDialog>
+        {
+            { x => x.Category, category }
+        };
+        var options = new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true };
+        var dialog = await DialogService.ShowAsync<CategoryDialog>("Edit Category", parameters, options);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+            await LoadCategories();
+    }
+
+    private async Task ConfirmDelete(CategoryResponseDto category)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, $"Delete \"{category.Name}\"? Categories with associated tickets cannot be deleted." },
+            { x => x.ButtonText, "Delete" },
+            { x => x.Color, Color.Error }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete Category", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            try
+            {
+                await CategoryService.DeleteAsync(category.Id);
+                Snackbar.Add("Category deleted.", Severity.Success);
+                await LoadCategories();
+            }
+            catch
+            {
+                Snackbar.Add("Cannot delete this category. It may have associated tickets.", Severity.Error);
+            }
+        }
+    }
+}

@@ -1,0 +1,152 @@
+@page "/register"
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Create Account</PageTitle>
+
+<div class="auth-page">
+    <MudCard Class="auth-card" Elevation="4">
+        <div class="auth-header">
+            <MudIcon Icon="@Icons.Material.Filled.PersonAdd"
+                     Style="font-size: 2.5rem; color: white; margin-bottom: 8px;" />
+            <MudText Typo="Typo.h5" Style="color: white; font-weight: 700;">
+                Create Account
+            </MudText>
+            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.75); margin-top: 4px;">
+                Get started with TicketFlow
+            </MudText>
+        </div>
+        <MudCardContent Class="pa-6">
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Filled"
+                          Dense="true" Class="mb-4" Style="border-radius: 8px;">
+                    @_error
+                </MudAlert>
+            }
+
+            <MudTextField @bind-Value="_username"
+                          Label="Username"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Person"
+                          Required="true"
+                          Class="mb-3" />
+            <MudTextField @bind-Value="_email"
+                          Label="Email"
+                          Variant="Variant.Outlined"
+                          InputType="InputType.Email"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Email"
+                          Required="true"
+                          Class="mb-3" />
+            <MudTextField @bind-Value="_fullName"
+                          Label="Full Name"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Badge"
+                          Required="true"
+                          Class="mb-3" />
+            <MudTextField @bind-Value="_password"
+                          Label="Password"
+                          Variant="Variant.Outlined"
+                          InputType="InputType.Password"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.VpnKey"
+                          Required="true"
+                          HelperText="Minimum 8 characters"
+                          Class="mb-3" />
+            <MudTextField @bind-Value="_confirmPassword"
+                          Label="Confirm Password"
+                          Variant="Variant.Outlined"
+                          InputType="InputType.Password"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.VpnKey"
+                          Required="true" />
+        </MudCardContent>
+        <MudCardActions Class="px-6 pb-6 pt-0">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       OnClick="HandleRegister"
+                       Disabled="_submitting"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Style="text-transform: none; font-weight: 600; border-radius: 8px; height: 48px;">
+                @if (_submitting)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Surface" Class="mr-2" />
+                }
+                Create Account
+            </MudButton>
+        </MudCardActions>
+        <MudDivider />
+        <div style="padding: 16px 24px; text-align: center; background: #f8fafc;">
+            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                Already have an account?
+                <MudLink Href="/login" Typo="Typo.body2" Style="font-weight: 600;">
+                    Sign in
+                </MudLink>
+            </MudText>
+        </div>
+    </MudCard>
+</div>
+
+@code {
+    private string _username = "";
+    private string _email = "";
+    private string _fullName = "";
+    private string _password = "";
+    private string _confirmPassword = "";
+    private string? _error;
+    private bool _submitting;
+
+    private async Task HandleRegister()
+    {
+        _error = null;
+
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_email)
+            || string.IsNullOrWhiteSpace(_fullName) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "All fields are required.";
+            return;
+        }
+
+        if (_password != _confirmPassword)
+        {
+            _error = "Passwords do not match.";
+            return;
+        }
+
+        if (_password.Length < 8)
+        {
+            _error = "Password must be at least 8 characters.";
+            return;
+        }
+
+        _submitting = true;
+
+        try
+        {
+            var result = await AuthService.RegisterAsync(new RegisterDto
+            {
+                Username = _username,
+                Email = _email,
+                FullName = _fullName,
+                Password = _password
+            });
+
+            if (result is { Success: true })
+                Navigation.NavigateTo("/login");
+            else
+                _error = result?.Message ?? result?.Errors?.FirstOrDefault() ?? "Registration failed.";
+        }
+        catch
+        {
+            _error = "Unable to connect to server. Please try again.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+}

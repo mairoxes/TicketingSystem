@@ -1,0 +1,124 @@
+@page "/"
+
+<PageTitle>TicketFlow - Dashboard</PageTitle>
+
+<AuthorizeView>
+    <Authorized>
+        <div class="hero-section">
+            <MudText Typo="Typo.h4" Style="color: white; font-weight: 700; position: relative; z-index: 1;">
+                Welcome back, @context.User.Identity?.Name
+            </MudText>
+            <MudText Typo="Typo.body1" Style="color: rgba(255,255,255,0.8); margin-top: 8px; position: relative; z-index: 1;">
+                Manage your tickets, track progress, and collaborate with your team.
+            </MudText>
+            <MudStack Row="true" Spacing="3" Class="mt-6" Style="position: relative; z-index: 1;">
+                <MudButton Variant="Variant.Filled" Color="Color.Surface"
+                           StartIcon="@Icons.Material.Filled.Add"
+                           Href="/tickets/create"
+                           Style="color: #3949ab; font-weight: 600;">
+                    New Ticket
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           StartIcon="@Icons.Material.Filled.ListAlt"
+                           Href="/tickets"
+                           Style="color: white; border-color: rgba(255,255,255,0.5);">
+                    View All Tickets
+                </MudButton>
+            </MudStack>
+        </div>
+
+        <MudGrid Spacing="4">
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="feature-card pa-5" Elevation="0"
+                          Style="border: 1px solid #e2e8f0;" @onclick="@(() => Nav.NavigateTo("/tickets"))">
+                    <div class="feature-icon" style="background: #ede7f6;">
+                        <MudIcon Icon="@Icons.Material.Filled.ListAlt" Color="Color.Primary" />
+                    </div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                        All Tickets
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b; margin-top: 4px;">
+                        Browse and filter all your support tickets
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="feature-card pa-5" Elevation="0"
+                          Style="border: 1px solid #e2e8f0;" @onclick="@(() => Nav.NavigateTo("/tickets/create"))">
+                    <div class="feature-icon" style="background: #e8f5e9;">
+                        <MudIcon Icon="@Icons.Material.Filled.AddCircle" Style="color: #66bb6a;" />
+                    </div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                        Create Ticket
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b; margin-top: 4px;">
+                        Submit a new issue or feature request
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="feature-card pa-5" Elevation="0"
+                          Style="border: 1px solid #e2e8f0;" @onclick="@(() => Nav.NavigateTo("/categories"))">
+                    <div class="feature-icon" style="background: #fff3e0;">
+                        <MudIcon Icon="@Icons.Material.Filled.FolderOpen" Style="color: #ffa726;" />
+                    </div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                        Categories
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b; margin-top: 4px;">
+                        Organize tickets by category
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+            <MudItem xs="12" sm="6" md="3">
+                <MudPaper Class="feature-card pa-5" Elevation="0"
+                          Style="border: 1px solid #e2e8f0;">
+                    <div class="feature-icon" style="background: #e3f2fd;">
+                        <MudIcon Icon="@Icons.Material.Filled.Forum" Style="color: #42a5f5;" />
+                    </div>
+                    <MudText Typo="Typo.subtitle1" Style="font-weight: 600; color: #1e293b;">
+                        Collaborate
+                    </MudText>
+                    <MudText Typo="Typo.body2" Style="color: #64748b; margin-top: 4px;">
+                        Comment and discuss on tickets
+                    </MudText>
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
+    </Authorized>
+
+    <NotAuthorized>
+        <div class="auth-page">
+            <MudStack AlignItems="AlignItems.Center" Spacing="6">
+                <MudIcon Icon="@Icons.Material.Filled.ConfirmationNumber"
+                         Style="font-size: 4rem; color: #5c6bc0;" />
+                <MudText Typo="Typo.h3" Align="Align.Center" Style="font-weight: 700; color: #1e293b;">
+                    TicketFlow
+                </MudText>
+                <MudText Typo="Typo.h6" Align="Align.Center" Style="color: #64748b; font-weight: 400; max-width: 480px;">
+                    A modern ticket management system. Sign in to start tracking issues and collaborating with your team.
+                </MudText>
+                <MudStack Row="true" Spacing="3">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Filled.Login"
+                               Href="/login"
+                               Style="text-transform: none; font-weight: 600; padding: 10px 32px;">
+                        Sign In
+                    </MudButton>
+                    <MudButton Variant="Variant.Outlined" Color="Color.Primary"
+                               Size="Size.Large"
+                               StartIcon="@Icons.Material.Filled.PersonAdd"
+                               Href="/register"
+                               Style="text-transform: none; font-weight: 600; padding: 10px 32px;">
+                        Create Account
+                    </MudButton>
+                </MudStack>
+            </MudStack>
+        </div>
+    </NotAuthorized>
+</AuthorizeView>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; } = null!;
+}

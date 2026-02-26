@@ -1,0 +1,111 @@
+@inject ICategoryService CategoryService
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@(Category == null ? Icons.Material.Filled.CreateNewFolder : Icons.Material.Filled.Edit)"
+                     Color="Color.Primary" />
+            <MudText Typo="Typo.h6">
+                @(Category == null ? "New Category" : "Edit Category")
+            </MudText>
+        </MudStack>
+    </TitleContent>
+    <DialogContent>
+        <MudForm @ref="_form" Class="mt-2">
+            <MudTextField @bind-Value="_name"
+                          Label="Category Name"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="Name is required"
+                          Placeholder="e.g. Bug, Feature Request"
+                          Class="mb-4" />
+            <MudTextField @bind-Value="_description"
+                          Label="Description"
+                          Variant="Variant.Outlined"
+                          Lines="3"
+                          Placeholder="Optional description of this category" />
+        </MudForm>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel" Style="text-transform: none;">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled"
+                   OnClick="Save" Disabled="_submitting"
+                   Style="text-transform: none; font-weight: 600;">
+            @if (_submitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Surface" Class="mr-2" />
+            }
+            @(Category == null ? "Create" : "Save Changes")
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    private IMudDialogInstance MudDialog { get; set; } = null!;
+
+    [Parameter]
+    public CategoryResponseDto? Category { get; set; }
+
+    private MudForm _form = null!;
+    private string _name = "";
+    private string? _description;
+    private bool _submitting;
+
+    protected override void OnInitialized()
+    {
+        if (Category != null)
+        {
+            _name = Category.Name;
+            _description = Category.Description;
+        }
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private async Task Save()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        _submitting = true;
+
+        if (Category == null)
+        {
+            var result = await CategoryService.CreateAsync(new CreateCategoryDto
+            {
+                Name = _name,
+                Description = _description
+            });
+            if (result is { Success: true })
+            {
+                Snackbar.Add("Category created.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to create category.", Severity.Error);
+            }
+        }
+        else
+        {
+            var result = await CategoryService.UpdateAsync(Category.Id, new UpdateCategoryDto
+            {
+                Name = _name,
+                Description = _description
+            });
+            if (result is { Success: true })
+            {
+                Snackbar.Add("Category updated.", Severity.Success);
+                MudDialog.Close(DialogResult.Ok(true));
+            }
+            else
+            {
+                Snackbar.Add(result?.Message ?? "Failed to update category.", Severity.Error);
+            }
+        }
+
+        _submitting = false;
+    }
+}

@@ -1,0 +1,109 @@
+@inherits LayoutComponentBase
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<MudThemeProvider Theme="_theme" />
+<MudPopoverProvider />
+<MudSnackbarProvider />
+<MudDialogProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Style="background: white; border-bottom: 1px solid #e2e8f0;">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu"
+                       Color="Color.Default"
+                       OnClick="ToggleDrawer" />
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIcon Icon="@Icons.Material.Filled.ConfirmationNumber"
+                     Color="Color.Primary" Size="Size.Medium" />
+            <MudText Typo="Typo.h6" Style="font-weight: 700; color: #1e293b;">
+                TicketFlow
+            </MudText>
+        </MudStack>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudChip T="string" Color="Color.Primary" Variant="Variant.Text"
+                         Icon="@Icons.Material.Filled.Person" Size="Size.Small">
+                    @context.User.Identity?.Name
+                </MudChip>
+                <MudTooltip Text="Sign out">
+                    <MudIconButton Icon="@Icons.Material.Filled.Logout"
+                                   Color="Color.Default" Size="Size.Small"
+                                   OnClick="Logout" />
+                </MudTooltip>
+            </Authorized>
+        </AuthorizeView>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="_drawerOpen" Elevation="0" Variant="DrawerVariant.Mini"
+               OpenMiniOnHover="true"
+               Style="border-right: 1px solid #e2e8f0;" Class="nav-drawer">
+        <div class="nav-brand">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                <MudIcon Icon="@Icons.Material.Filled.ConfirmationNumber"
+                         Color="Color.Primary" />
+                <MudText Typo="Typo.subtitle1" Style="font-weight: 700; color: #1e293b;">
+                    TicketFlow
+                </MudText>
+            </MudStack>
+        </div>
+        <NavMenu />
+    </MudDrawer>
+
+    <MudMainContent Style="padding: 24px 32px; background: #f4f6f9; min-height: 100vh;">
+        @Body
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private bool _drawerOpen = true;
+
+    private readonly MudTheme _theme = new()
+    {
+        PaletteLight = new PaletteLight
+        {
+            Primary = "#5c6bc0",
+            PrimaryDarken = "#3949ab",
+            PrimaryLighten = "#9fa8da",
+            Secondary = "#26a69a",
+            Tertiary = "#ff7043",
+            Info = "#42a5f5",
+            Success = "#66bb6a",
+            Warning = "#ffa726",
+            Error = "#ef5350",
+            Background = "#f4f6f9",
+            Surface = "#ffffff",
+            AppbarBackground = "#ffffff",
+            AppbarText = "#1e293b",
+            DrawerBackground = "#ffffff",
+            DrawerText = "#475569",
+            TextPrimary = "#1e293b",
+            TextSecondary = "#64748b"
+        },
+        Typography = new Typography
+        {
+            Default = new DefaultTypography
+            {
+                FontFamily = ["Roboto", "Helvetica", "Arial", "sans-serif"]
+            },
+            H4 = new H4Typography { FontWeight = "700" },
+            H5 = new H5Typography { FontWeight = "700" },
+            H6 = new H6Typography { FontWeight = "600" }
+        },
+        LayoutProperties = new LayoutProperties
+        {
+            DefaultBorderRadius = "10px"
+        }
+    };
+
+    private void ToggleDrawer()
+    {
+        _drawerOpen = !_drawerOpen;
+    }
+
+    private async Task Logout()
+    {
+        await AuthService.LogoutAsync();
+        Navigation.NavigateTo("/login");
+    }
+}

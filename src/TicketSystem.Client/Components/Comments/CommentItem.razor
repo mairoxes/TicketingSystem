@@ -1,0 +1,130 @@
+@inject ICommentService CommentService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+
+<MudPaper Elevation="0" Class="comment-card pa-4">
+    <MudStack Row="true" AlignItems="AlignItems.Start" Spacing="3">
+        <MudAvatar Color="Color.Primary" Size="Size.Medium"
+                   Style="width: 36px; height: 36px; font-size: 0.8rem; flex-shrink: 0;">
+            @(Comment.AuthorName.Length > 0 ? Comment.AuthorName[0].ToString().ToUpper() : "?")
+        </MudAvatar>
+        <div style="flex: 1; min-width: 0;">
+            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-1">
+                <MudText Typo="Typo.subtitle2" Style="font-weight: 600; color: #1e293b;">
+                    @Comment.AuthorName
+                </MudText>
+                <MudText Typo="Typo.caption" Style="color: #94a3b8;">
+                    @GetRelativeDate(Comment.CreatedDate)
+                </MudText>
+                @if (Comment.UpdatedDate.HasValue)
+                {
+                    <MudText Typo="Typo.caption" Style="color: #cbd5e1; font-style: italic;">
+                        (edited)
+                    </MudText>
+                }
+                <MudSpacer />
+                @if (IsOwner && !_editing)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                                   Style="color: #94a3b8;"
+                                   OnClick="ToggleEdit" />
+                    <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small"
+                                   Style="color: #94a3b8;"
+                                   OnClick="ConfirmDelete" />
+                }
+            </MudStack>
+
+            @if (_editing)
+            {
+                <MudTextField @bind-Value="_editContent" Lines="3" Variant="Variant.Outlined"
+                              Class="mb-2" Style="font-size: 0.875rem;" />
+                <MudStack Row="true" Spacing="2">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary"
+                               OnClick="SaveEdit" Disabled="_submitting"
+                               Style="text-transform: none; font-size: 0.8rem;">
+                        Save
+                    </MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text"
+                               OnClick="CancelEdit"
+                               Style="text-transform: none; font-size: 0.8rem;">
+                        Cancel
+                    </MudButton>
+                </MudStack>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Style="color: #475569; line-height: 1.6; white-space: pre-wrap;">@Comment.Content</MudText>
+            }
+        </div>
+    </MudStack>
+</MudPaper>
+
+@code {
+    [Parameter] public CommentResponseDto Comment { get; set; } = null!;
+    [Parameter] public string TicketId { get; set; } = null!;
+    [Parameter] public string CurrentUserId { get; set; } = "";
+    [Parameter] public EventCallback OnCommentChanged { get; set; }
+
+    private bool IsOwner => Comment.AuthorId == CurrentUserId;
+    private bool _editing;
+    private string _editContent = "";
+    private bool _submitting;
+
+    private void ToggleEdit()
+    {
+        _editing = true;
+        _editContent = Comment.Content;
+    }
+
+    private void CancelEdit() => _editing = false;
+
+    private async Task SaveEdit()
+    {
+        _submitting = true;
+        var result = await CommentService.UpdateAsync(TicketId, Comment.Id, new UpdateCommentDto
+        {
+            Content = _editContent
+        });
+
+        if (result is { Success: true })
+        {
+            _editing = false;
+            Snackbar.Add("Comment updated.", Severity.Success);
+            await OnCommentChanged.InvokeAsync();
+        }
+        else
+        {
+            Snackbar.Add("Failed to update comment.", Severity.Error);
+        }
+        _submitting = false;
+    }
+
+    private async Task ConfirmDelete()
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, "Delete this comment?" },
+            { x => x.ButtonText, "Delete" },
+            { x => x.Color, Color.Error }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete Comment", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            await CommentService.DeleteAsync(TicketId, Comment.Id);
+            Snackbar.Add("Comment deleted.", Severity.Success);
+            await OnCommentChanged.InvokeAsync();
+        }
+    }
+
+    private static string GetRelativeDate(DateTime date)
+    {
+        var span = DateTime.UtcNow - date;
+        if (span.TotalMinutes < 1) return "just now";
+        if (span.TotalMinutes < 60) return $"{(int)span.TotalMinutes}m ago";
+        if (span.TotalHours < 24) return $"{(int)span.TotalHours}h ago";
+        if (span.TotalDays < 7) return $"{(int)span.TotalDays}d ago";
+        if (span.TotalDays < 30) return $"{(int)(span.TotalDays / 7)}w ago";
+        return date.ToString("MMM dd, yyyy");
+    }
+}

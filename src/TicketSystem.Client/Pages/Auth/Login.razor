@@ -1,0 +1,118 @@
+@page "/login"
+@inject IAuthService AuthService
+@inject NavigationManager Navigation
+
+<PageTitle>Sign In</PageTitle>
+
+<div class="auth-page">
+    <MudCard Class="auth-card" Elevation="4">
+        <div class="auth-header">
+            <MudIcon Icon="@Icons.Material.Filled.Lock"
+                     Style="font-size: 2.5rem; color: white; margin-bottom: 8px;" />
+            <MudText Typo="Typo.h5" Style="color: white; font-weight: 700;">
+                Welcome Back
+            </MudText>
+            <MudText Typo="Typo.body2" Style="color: rgba(255,255,255,0.75); margin-top: 4px;">
+                Sign in to your account to continue
+            </MudText>
+        </div>
+        <MudCardContent Class="pa-6">
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <MudAlert Severity="Severity.Error" Variant="Variant.Filled"
+                          Dense="true" Class="mb-4"
+                          Style="border-radius: 8px;">
+                    @_error
+                </MudAlert>
+            }
+
+            <MudTextField @bind-Value="_username"
+                          Label="Username"
+                          Variant="Variant.Outlined"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.Person"
+                          Required="true"
+                          Class="mb-4"
+                          OnKeyDown="OnKeyDown" />
+            <MudTextField @bind-Value="_password"
+                          Label="Password"
+                          Variant="Variant.Outlined"
+                          InputType="InputType.Password"
+                          Adornment="Adornment.Start"
+                          AdornmentIcon="@Icons.Material.Filled.VpnKey"
+                          Required="true"
+                          OnKeyDown="OnKeyDown" />
+        </MudCardContent>
+        <MudCardActions Class="px-6 pb-6 pt-0">
+            <MudButton Variant="Variant.Filled"
+                       Color="Color.Primary"
+                       OnClick="HandleLogin"
+                       Disabled="_submitting"
+                       FullWidth="true"
+                       Size="Size.Large"
+                       Style="text-transform: none; font-weight: 600; border-radius: 8px; height: 48px;">
+                @if (_submitting)
+                {
+                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Surface" Class="mr-2" />
+                }
+                Sign In
+            </MudButton>
+        </MudCardActions>
+        <MudDivider />
+        <div style="padding: 16px 24px; text-align: center; background: #f8fafc;">
+            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                Don't have an account?
+                <MudLink Href="/register" Typo="Typo.body2" Style="font-weight: 600;">
+                    Create one
+                </MudLink>
+            </MudText>
+        </div>
+    </MudCard>
+</div>
+
+@code {
+    private string _username = "";
+    private string _password = "";
+    private string? _error;
+    private bool _submitting;
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Please enter both username and password.";
+            return;
+        }
+
+        _error = null;
+        _submitting = true;
+
+        try
+        {
+            var result = await AuthService.LoginAsync(new LoginDto
+            {
+                Username = _username,
+                Password = _password
+            });
+
+            if (result is { Success: true })
+                Navigation.NavigateTo("/tickets");
+            else
+                _error = result?.Message ?? "Invalid username or password.";
+        }
+        catch
+        {
+            _error = "Unable to connect to server. Please try again.";
+        }
+        finally
+        {
+            _submitting = false;
+        }
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+            await HandleLogin();
+    }
+}

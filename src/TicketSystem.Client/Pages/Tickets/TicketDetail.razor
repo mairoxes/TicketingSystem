@@ -1,0 +1,194 @@
+@page "/tickets/{Id}"
+@attribute [Authorize]
+@inject ITicketService TicketService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Ticket Detail</PageTitle>
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_detail == null)
+{
+    <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Style="border-radius: 12px;">
+        Ticket not found.
+    </MudAlert>
+}
+else
+{
+    var ticket = _detail.Ticket;
+
+    <div class="page-header">
+        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/tickets"
+                           Size="Size.Small" />
+            <MudText Typo="Typo.body2" Style="color: #64748b;">Back to tickets</MudText>
+        </MudStack>
+    </div>
+
+    <MudCard Class="detail-card mb-6" Elevation="0" Style="border: 1px solid #e2e8f0;">
+        <div class="detail-header">
+            <MudStack Row="true" AlignItems="AlignItems.Start" Justify="Justify.SpaceBetween">
+                <div style="flex: 1;">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="mb-2">
+                        <MudChip T="string" Color="@GetStatusColor(ticket.Status)" Size="Size.Small"
+                                 Variant="Variant.Filled" Style="font-weight: 600;">
+                            @FormatStatus(ticket.Status)
+                        </MudChip>
+                        <MudChip T="string" Color="@GetPriorityColor(ticket.Priority)" Size="Size.Small"
+                                 Variant="Variant.Filled" Style="font-weight: 600;">
+                            @ticket.Priority Priority
+                        </MudChip>
+                    </MudStack>
+                    <MudText Typo="Typo.h5" Style="color: #1e293b;">@ticket.Title</MudText>
+                </div>
+                <MudMenu Icon="@Icons.Material.Filled.MoreVert"
+                         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                    <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                 OnClick="@(() => Navigation.NavigateTo($"/tickets/edit/{Id}"))">
+                        Edit Ticket
+                    </MudMenuItem>
+                    @if (ticket.Status != TicketStatus.Closed)
+                    {
+                        <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle"
+                                     OnClick="ConfirmClose">
+                            Close Ticket
+                        </MudMenuItem>
+                    }
+                    <MudDivider />
+                    <MudMenuItem Icon="@Icons.Material.Filled.Delete" IconColor="Color.Error"
+                                 OnClick="ConfirmDelete">
+                        Delete Ticket
+                    </MudMenuItem>
+                </MudMenu>
+            </MudStack>
+        </div>
+
+        <div style="padding: 24px;">
+            <MudText Typo="Typo.body1" Style="color: #334155; line-height: 1.7; white-space: pre-wrap;">@ticket.Description</MudText>
+        </div>
+
+        <MudDivider />
+
+        <div class="detail-meta">
+            <div class="meta-item">
+                <span class="meta-label">Author</span>
+                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                    <MudAvatar Size="Size.Small" Color="Color.Primary"
+                               Style="width: 24px; height: 24px; font-size: 0.65rem;">
+                        @(ticket.AuthorName.Length > 0 ? ticket.AuthorName[0].ToString().ToUpper() : "?")
+                    </MudAvatar>
+                    <span class="meta-value">@ticket.AuthorName</span>
+                </MudStack>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Category</span>
+                <span class="meta-value">@ticket.CategoryName</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Assigned To</span>
+                <span class="meta-value">@(ticket.AssignedToName ?? "Unassigned")</span>
+            </div>
+            <div class="meta-item">
+                <span class="meta-label">Created</span>
+                <span class="meta-value">@ticket.CreatedDate.ToString("MMM dd, yyyy 'at' HH:mm")</span>
+            </div>
+            @if (ticket.UpdatedDate.HasValue)
+            {
+                <div class="meta-item">
+                    <span class="meta-label">Last Updated</span>
+                    <span class="meta-value">@ticket.UpdatedDate.Value.ToString("MMM dd, yyyy 'at' HH:mm")</span>
+                </div>
+            }
+        </div>
+    </MudCard>
+
+    <TicketSystem.Client.Components.Comments.CommentSection
+        TicketId="@Id"
+        Comments="_detail.Comments" />
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = null!;
+
+    private TicketDetailDto? _detail;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadTicket();
+    }
+
+    private async Task LoadTicket()
+    {
+        _loading = true;
+        var result = await TicketService.GetByIdAsync(Id);
+        if (result is { Success: true, Data: not null })
+            _detail = result.Data;
+        _loading = false;
+    }
+
+    private async Task ConfirmClose()
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, "Close this ticket?" },
+            { x => x.ButtonText, "Close Ticket" },
+            { x => x.Color, Color.Warning }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Close Ticket", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            await TicketService.CloseAsync(Id);
+            Snackbar.Add("Ticket closed.", Severity.Success);
+            await LoadTicket();
+        }
+    }
+
+    private async Task ConfirmDelete()
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, "Permanently delete this ticket? This cannot be undone." },
+            { x => x.ButtonText, "Delete" },
+            { x => x.Color, Color.Error }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete Ticket", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            await TicketService.DeleteAsync(Id);
+            Snackbar.Add("Ticket deleted.", Severity.Success);
+            Navigation.NavigateTo("/tickets");
+        }
+    }
+
+    private static Color GetPriorityColor(TicketPriority p) => p switch
+    {
+        TicketPriority.Low => Color.Success,
+        TicketPriority.Medium => Color.Info,
+        TicketPriority.High => Color.Warning,
+        TicketPriority.Critical => Color.Error,
+        _ => Color.Default
+    };
+
+    private static Color GetStatusColor(TicketStatus s) => s switch
+    {
+        TicketStatus.Open => Color.Info,
+        TicketStatus.InProgress => Color.Warning,
+        TicketStatus.Resolved => Color.Success,
+        TicketStatus.Closed => Color.Default,
+        _ => Color.Default
+    };
+
+    private static string FormatStatus(TicketStatus s) => s switch
+    {
+        TicketStatus.InProgress => "In Progress",
+        _ => s.ToString()
+    };
+}

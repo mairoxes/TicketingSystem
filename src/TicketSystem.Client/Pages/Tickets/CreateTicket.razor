@@ -1,0 +1,144 @@
+@page "/tickets/create"
+@attribute [Authorize]
+@inject ITicketService TicketService
+@inject ICategoryService CategoryService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Create Ticket</PageTitle>
+
+<div class="page-header">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+        <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/tickets"
+                       Size="Size.Small" />
+        <div>
+            <MudText Typo="Typo.h4">New Ticket</MudText>
+            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                Fill in the details below to create a new ticket
+            </MudText>
+        </div>
+    </MudStack>
+</div>
+
+<MudCard Class="form-card" Elevation="0" Style="border: 1px solid #e2e8f0;">
+    <MudCardContent Class="pa-6">
+        <MudForm @ref="_form">
+            <MudText Typo="Typo.subtitle2" Style="color: #64748b; margin-bottom: 16px; font-weight: 600;">
+                TICKET INFORMATION
+            </MudText>
+            <MudTextField @bind-Value="_title"
+                          Label="Title"
+                          Variant="Variant.Outlined"
+                          Required="true"
+                          RequiredError="Title is required"
+                          Placeholder="Brief description of the issue"
+                          Class="mb-4" />
+            <MudTextField @bind-Value="_description"
+                          Label="Description"
+                          Variant="Variant.Outlined"
+                          Lines="5"
+                          Required="true"
+                          RequiredError="Description is required"
+                          Placeholder="Provide details about the issue, steps to reproduce, expected behavior..."
+                          Class="mb-4" />
+
+            <MudText Typo="Typo.subtitle2" Style="color: #64748b; margin-bottom: 16px; font-weight: 600;">
+                CLASSIFICATION
+            </MudText>
+            <MudGrid>
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="string" @bind-Value="_categoryId"
+                               Label="Category"
+                               Variant="Variant.Outlined"
+                               Required="true"
+                               RequiredError="Category is required">
+                        @foreach (var cat in _categories)
+                        {
+                            <MudSelectItem T="string" Value="@cat.Id">@cat.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="TicketPriority" @bind-Value="_priority"
+                               Label="Priority"
+                               Variant="Variant.Outlined">
+                        @foreach (TicketPriority p in Enum.GetValues<TicketPriority>())
+                        {
+                            <MudSelectItem T="TicketPriority" Value="@p">@p</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+        </MudForm>
+    </MudCardContent>
+    <MudDivider />
+    <MudCardActions Class="pa-4" Style="background: #f8fafc;">
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" Href="/tickets"
+                   Style="text-transform: none; margin-right: 8px;">
+            Cancel
+        </MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   OnClick="HandleCreate" Disabled="_submitting"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   Style="text-transform: none; font-weight: 600;">
+            @if (_submitting)
+            {
+                <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Surface" Class="mr-2" />
+            }
+            Create Ticket
+        </MudButton>
+    </MudCardActions>
+</MudCard>
+
+@code {
+    private MudForm _form = null!;
+    private List<CategoryResponseDto> _categories = [];
+    private string _title = "";
+    private string _description = "";
+    private string _categoryId = "";
+    private TicketPriority _priority = TicketPriority.Medium;
+    private bool _submitting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await CategoryService.GetAllAsync();
+        if (result is { Success: true, Data: not null })
+            _categories = result.Data;
+    }
+
+    private async Task HandleCreate()
+    {
+        await _form.Validate();
+        if (!_form.IsValid) return;
+
+        _submitting = true;
+        var result = await TicketService.CreateAsync(new CreateTicketDto
+        {
+            Title = _title,
+            Description = _description,
+            CategoryId = _categoryId,
+            Priority = _priority
+        });
+
+        if (result is { Success: true })
+        {
+            Snackbar.Add("Ticket created successfully!", Severity.Success);
+            Navigation.NavigateTo("/tickets");
+        }
+        else
+        {
+            Snackbar.Add(result?.Message ?? "Failed to create ticket.", Severity.Error);
+        }
+        _submitting = false;
+    }
+
+    private static string GetPriorityHex(TicketPriority p) => p switch
+    {
+        TicketPriority.Low => "#66bb6a",
+        TicketPriority.Medium => "#42a5f5",
+        TicketPriority.High => "#ffa726",
+        TicketPriority.Critical => "#ef5350",
+        _ => "#94a3b8"
+    };
+}

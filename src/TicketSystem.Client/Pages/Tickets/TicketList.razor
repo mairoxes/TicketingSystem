@@ -1,0 +1,257 @@
+@page "/tickets"
+@attribute [Authorize]
+@inject ITicketService TicketService
+@inject ICategoryService CategoryService
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Tickets</PageTitle>
+
+<div class="page-header">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween">
+        <div>
+            <MudText Typo="Typo.h4">Tickets</MudText>
+            <MudText Typo="Typo.body2" Style="color: #64748b;">
+                @(_tickets.Count) ticket@(_tickets.Count != 1 ? "s" : "") found
+            </MudText>
+        </div>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                   StartIcon="@Icons.Material.Filled.Add"
+                   Href="/tickets/create"
+                   Style="text-transform: none; font-weight: 600;">
+            New Ticket
+        </MudButton>
+    </MudStack>
+</div>
+
+<MudPaper Class="filter-bar" Elevation="0">
+    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+        <MudIcon Icon="@Icons.Material.Filled.FilterList" Color="Color.Default" />
+        <MudSelect T="string" Label="Status" Value="_statusFilter" ValueChanged="OnStatusFilterChanged"
+                   Variant="Variant.Outlined" Clearable="true" Dense="true"
+                   Style="max-width: 180px;">
+            <MudSelectItem T="string" Value="@("Open")">Open</MudSelectItem>
+            <MudSelectItem T="string" Value="@("InProgress")">In Progress</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Resolved")">Resolved</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Closed")">Closed</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" Label="Category" Value="_categoryFilter" ValueChanged="OnCategoryFilterChanged"
+                   Variant="Variant.Outlined" Clearable="true" Dense="true"
+                   Style="max-width: 200px;">
+            @foreach (var cat in _categories)
+            {
+                <MudSelectItem T="string" Value="@cat.Id">@cat.Name</MudSelectItem>
+            }
+        </MudSelect>
+    </MudStack>
+</MudPaper>
+
+@if (_loading)
+{
+    <LoadingSpinner />
+}
+else if (_tickets.Count == 0)
+{
+    <MudPaper Class="pa-8" Elevation="0" Style="text-align: center; border: 1px solid #e2e8f0; border-radius: 16px;">
+        <MudIcon Icon="@Icons.Material.Filled.Inbox" Style="font-size: 3rem; color: #cbd5e1;" />
+        <MudText Typo="Typo.h6" Class="mt-3" Style="color: #64748b;">No tickets found</MudText>
+        <MudText Typo="Typo.body2" Style="color: #94a3b8;">
+            Try adjusting your filters or create a new ticket.
+        </MudText>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-4"
+                   Href="/tickets/create" StartIcon="@Icons.Material.Filled.Add"
+                   Style="text-transform: none;">
+            Create Ticket
+        </MudButton>
+    </MudPaper>
+}
+else
+{
+    <MudPaper Elevation="0" Style="border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <MudTable Items="_tickets" Hover="true" Class="ticket-table" Dense="false"
+                  RowStyle="cursor: pointer;" OnRowClick="OnRowClick" T="TicketResponseDto">
+            <HeaderContent>
+                <MudTh>Title</MudTh>
+                <MudTh>Category</MudTh>
+                <MudTh>Priority</MudTh>
+                <MudTh>Status</MudTh>
+                <MudTh>Author</MudTh>
+                <MudTh>Created</MudTh>
+                <MudTh Style="text-align: right;">Actions</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd DataLabel="Title">
+                    <MudText Style="font-weight: 500; color: #1e293b;">@context.Title</MudText>
+                </MudTd>
+                <MudTd DataLabel="Category">
+                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined"
+                             Style="border-color: #e2e8f0; font-size: 0.75rem;">
+                        @context.CategoryName
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Priority">
+                    <MudChip T="string" Color="@GetPriorityColor(context.Priority)" Size="Size.Small"
+                             Variant="Variant.Filled" Style="font-size: 0.75rem; font-weight: 600;">
+                        @context.Priority
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Status">
+                    <MudChip T="string" Color="@GetStatusColor(context.Status)" Size="Size.Small"
+                             Variant="@(context.Status == TicketStatus.Closed ? Variant.Outlined : Variant.Filled)"
+                             Style="font-size: 0.75rem; font-weight: 600;">
+                        @FormatStatus(context.Status)
+                    </MudChip>
+                </MudTd>
+                <MudTd DataLabel="Author">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudAvatar Size="Size.Small" Style="width: 26px; height: 26px; font-size: 0.7rem;"
+                                   Color="Color.Primary">
+                            @(context.AuthorName.Length > 0 ? context.AuthorName[0].ToString().ToUpper() : "?")
+                        </MudAvatar>
+                        <MudText Typo="Typo.body2">@context.AuthorName</MudText>
+                    </MudStack>
+                </MudTd>
+                <MudTd DataLabel="Created">
+                    <MudText Typo="Typo.body2" Style="color: #64748b;">
+                        @context.CreatedDate.ToString("MMM dd, yyyy")
+                    </MudText>
+                </MudTd>
+                <MudTd DataLabel="Actions" Style="text-align: right;">
+                    <MudMenu Icon="@Icons.Material.Filled.MoreVert" Size="Size.Small"
+                             AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight"
+                             Dense="true">
+                        <MudMenuItem Icon="@Icons.Material.Filled.Visibility"
+                                     OnClick="@(() => Navigation.NavigateTo($"/tickets/{context.Id}"))">
+                            View Details
+                        </MudMenuItem>
+                        <MudMenuItem Icon="@Icons.Material.Filled.Edit"
+                                     OnClick="@(() => Navigation.NavigateTo($"/tickets/edit/{context.Id}"))">
+                            Edit
+                        </MudMenuItem>
+                        @if (context.Status != TicketStatus.Closed)
+                        {
+                            <MudMenuItem Icon="@Icons.Material.Filled.CheckCircle"
+                                         OnClick="@(() => ConfirmClose(context))">
+                                Close Ticket
+                            </MudMenuItem>
+                        }
+                        <MudDivider />
+                        <MudMenuItem Icon="@Icons.Material.Filled.Delete"
+                                     IconColor="Color.Error"
+                                     OnClick="@(() => ConfirmDelete(context))">
+                            Delete
+                        </MudMenuItem>
+                    </MudMenu>
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+}
+
+@code {
+    private List<TicketResponseDto> _tickets = [];
+    private List<CategoryResponseDto> _categories = [];
+    private string? _statusFilter;
+    private string? _categoryFilter;
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadCategories();
+        await LoadTickets();
+    }
+
+    private async Task LoadCategories()
+    {
+        var result = await CategoryService.GetAllAsync();
+        if (result is { Success: true, Data: not null })
+            _categories = result.Data;
+    }
+
+    private async Task LoadTickets()
+    {
+        _loading = true;
+        var result = await TicketService.GetAllAsync(_statusFilter, _categoryFilter);
+        if (result is { Success: true, Data: not null })
+            _tickets = result.Data;
+        _loading = false;
+    }
+
+    private async Task OnStatusFilterChanged(string value)
+    {
+        _statusFilter = value;
+        await LoadTickets();
+    }
+
+    private async Task OnCategoryFilterChanged(string value)
+    {
+        _categoryFilter = value;
+        await LoadTickets();
+    }
+
+    private void OnRowClick(TableRowClickEventArgs<TicketResponseDto> args)
+    {
+        Navigation.NavigateTo($"/tickets/{args.Item!.Id}");
+    }
+
+    private async Task ConfirmClose(TicketResponseDto ticket)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, $"Close ticket \"{ticket.Title}\"?" },
+            { x => x.ButtonText, "Close Ticket" },
+            { x => x.Color, Color.Warning }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Close Ticket", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            await TicketService.CloseAsync(ticket.Id);
+            Snackbar.Add("Ticket closed.", Severity.Success);
+            await LoadTickets();
+        }
+    }
+
+    private async Task ConfirmDelete(TicketResponseDto ticket)
+    {
+        var parameters = new DialogParameters<ConfirmDialog>
+        {
+            { x => x.ContentText, $"Permanently delete \"{ticket.Title}\"? This cannot be undone." },
+            { x => x.ButtonText, "Delete" },
+            { x => x.Color, Color.Error }
+        };
+        var dialog = await DialogService.ShowAsync<ConfirmDialog>("Delete Ticket", parameters);
+        var dialogResult = await dialog.Result;
+        if (dialogResult is { Canceled: false })
+        {
+            await TicketService.DeleteAsync(ticket.Id);
+            Snackbar.Add("Ticket deleted.", Severity.Success);
+            await LoadTickets();
+        }
+    }
+
+    private static Color GetPriorityColor(TicketPriority p) => p switch
+    {
+        TicketPriority.Low => Color.Success,
+        TicketPriority.Medium => Color.Info,
+        TicketPriority.High => Color.Warning,
+        TicketPriority.Critical => Color.Error,
+        _ => Color.Default
+    };
+
+    private static Color GetStatusColor(TicketStatus s) => s switch
+    {
+        TicketStatus.Open => Color.Info,
+        TicketStatus.InProgress => Color.Warning,
+        TicketStatus.Resolved => Color.Success,
+        TicketStatus.Closed => Color.Default,
+        _ => Color.Default
+    };
+
+    private static string FormatStatus(TicketStatus s) => s switch
+    {
+        TicketStatus.InProgress => "In Progress",
+        _ => s.ToString()
+    };
+}
